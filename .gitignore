@@ -1,0 +1,4 @@
+sample_logs/
+*.json.gz
+.DS_Store
+__pycache__/
