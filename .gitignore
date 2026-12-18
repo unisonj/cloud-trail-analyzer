@@ -2,3 +2,6 @@ sample_logs/
 *.json.gz
 .DS_Store
 __pycache__/
+!demo_logs/demo_events.json.gz
+report.md
+report.json
