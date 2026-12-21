@@ -115,7 +115,59 @@ MEDIUM     access_denied           ListBuckets                     demo-intern  
 
 ---
 
+## Security Group Auto-Remediation (`us-east-2`)
+
+EventBridge and Lambda automatically catch and revoke open inbound security group rules within seconds of creation or modification.
+
+- **Detection:** EventBridge rule `detect-sg-ingress` watches CloudTrail API calls (`AuthorizeSecurityGroupIngress` and `ModifySecurityGroupRules`) via [remediation/eventbridge-pattern.json](remediation/eventbridge-pattern.json).
+- **Remediation:** The rule triggers Lambda function `remediate-open-sg` ([remediation/lambda_function.py](remediation/lambda_function.py)), which runs under the least-privilege `lambda-sg-remediation-role` ([remediation/iam-policy.json](remediation/iam-policy.json)) with `ec2:DescribeSecurityGroups` and `ec2:RevokeSecurityGroupIngress`.
+- **Rule filtering:** The function pulls the security group ID from the event, inspects its live inbound rules, and revokes any `0.0.0.0/0` rule that exposes all traffic (`-1`), SSH (`22`), or RDP (`3389`), while leaving safe rules like HTTPS (`443`) intact.
+- **Troubleshooting:** See [failure-log.md](failure-log.md) for why `ModifySecurityGroupRules` initially bypassed the rule and how switching to live `describe_security_groups` lookups fixed it.
+
+### Screenshots
+
+**EventBridge rule (`detect-sg-ingress`) matching both ingress and modify calls**
+
+<img src="docs/screenshots/07-eventbridge-detect-sg-ingress.png" alt="EventBridge detect-sg-ingress Rule" width="1000">
+
+<br>
+
+<br>
+
+**Lambda function (`remediate-open-sg`) overview and EventBridge trigger**
+
+<img src="docs/screenshots/08-lambda-remediate-open-sg-overview.png" alt="Lambda remediate-open-sg Overview" width="1000">
+
+<br>
+
+<br>
+
+**Least-privilege IAM role (`lambda-sg-remediation-role`)**
+
+<img src="docs/screenshots/09-lambda-least-privilege-iam-role.png" alt="Lambda Least-Privilege IAM Role" width="1000">
+
+<br>
+
+<br>
+
+**CloudWatch Logs showing automatic revocation of `-1` and TCP `22` rules**
+
+<img src="docs/screenshots/10-cloudwatch-auto-remediation-logs.png" alt="CloudWatch Auto-Remediation Logs" width="1000">
+
+<br>
+
+<br>
+
+**EC2 security group after remediation with HTTPS (`443`) still intact**
+
+<img src="docs/screenshots/11-sg-post-remediation-https-intact.png" alt="Security Group Post-Remediation with HTTPS Intact" width="1000">
+
+<br>
+
+<br>
+
+---
+
 ## Planned
 
 - Terraform config (`main.tf`) with Checkov scans to rebuild and tear down the AWS setup in one command.
-- EventBridge + Lambda function to automatically revoke overly permissive security group rules.
